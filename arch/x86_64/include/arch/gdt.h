@@ -24,7 +24,7 @@ STATIC_ASSERT(sizeof(struct gdt_segment_descriptor) == 8,
 
 struct gdtr {
     uint16_t limit;
-    uintptr_t base;
+    struct gdt_segment_descriptor * base;
 } PACKED;
 
 STATIC_ASSERT(sizeof(struct gdtr) == 10, "gdtr struct has incorrect size (must be 10 bytes)!");

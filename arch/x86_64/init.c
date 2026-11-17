@@ -49,7 +49,7 @@ struct gdt_segment_descriptor gdt_table[] = {
 
 struct gdtr gdt_reg = {
     .limit = sizeof(gdt_table) - 1,
-    .base = (uintptr_t)&gdt_table
+    .base = gdt_table
 };
 
 void cpu_init_early(void) {}

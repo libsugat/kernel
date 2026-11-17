@@ -13,79 +13,97 @@
 #define DEFINE_ISR_NO_ERR(num) \
     .globl isr_##num;  \
     isr_wraper_##num: \
-        pushl $0; \
-        pushl $num; \
+        pushq $0; \
+        pushq $num; \
         jmp master_fault_isr_stub
 
 #define DEFINE_ISR_ERR(num) \
     .globl isr_##num;  \
     isr_wraper_##num: \
-        pushl $num; \
+        pushq $num; \
         jmp master_fault_isr_stub
 
+// Outlier
 #define DEFINE_ISR_COM_OUTL(num, handler) \
     .globl isr_##num;  \
     isr_wraper_##num: \
-        pushl $0; \
-        pushl $num; \
+        pushq $0; \
+        pushq $num; \
         jmp handler
 
+.macro DEFINE_ISR_COM_GAS num, handler
+    .globl isr_wraper_\num
+    isr_wraper_\num:
+        pushq $0
+        pushq $\num
+        jmp \handler
+.endm
 
 // this expects that the every handler being used has pushed value zero 
 // if the interrupt does not pust an error value
 .macro SAVE_UNSAVED_REGS
-    pushl %ebp
-    pushl %edi
-    pushl %esi
-    pushl %edx  
-    pushl %ecx
-    pushl %ebx
-    pushl %eax
+    pushq %r15
+    pushq %r14
+    pushq %r13
+    pushq %r12
+    pushq %r11
+    pushq %r10
+    pushq %r9
+    pushq %r8
+    pushq %rbp
+    pushq %rdi
+    pushq %rsi
+    pushq %rdx  
+    pushq %rcx
+    pushq %rbx
+    pushq %rax
 
-    pushl %gs
-    pushl %fs
-    pushl %es
-    pushl %ds
+    pushq %gs
+    pushq %fs
+    // pushq %es
+    // pushq %ds
 .endm
 
 .macro RESTORE_AFTER_STD_INTR
-    popl %ds
-    popl %es
-    popl %fs
-    popl %gs
+    // popq %ds // No more valid in long mode
+    // popq %es
+    popq %fs
+    popq %gs
 
-    popl %eax
-    popl %ebx
-    popl %ecx
-    popl %edx
-    popl %esi
-    popl %edi
-    popl %ebp
+    popq %rax
+    popq %rbx
+    popq %rcx
+    popq %rdx
+    popq %rsi
+    popq %rdi
+    popq %rbp
+    popq %r8
+    popq %r9
+    popq %r10
+    popq %r11
+    popq %r12
+    popq %r13
+    popq %r14
+    popq %r15
 
-    addl $8, %esp // pop vector number
+    addq $16, %rsp // pop vector number
     // pop error code
 .endm
 
 .macro GENERATE_STUB handler_func
     SAVE_UNSAVED_REGS
 
-    movl $0x10, %eax
-    mov %ax, %ds
-    mov %ax, %es
-    mov %ax, %fs
-    mov %ax, %gs
-
-    movl %esp, %eax
-    pushl %eax
+    movq %rsp, %rdi     // System V abi
     cld                 // clear the direction flag
     call \handler_func
-    addl $4, %esp       // remove the esp passed as argument
 
     RESTORE_AFTER_STD_INTR
-    // pop eip
+    // pop rip
     // pop cs
-    // pop eflags
-    iret
+    // pop rflags
+    // pop rsp
+    // pop ss
+    iretq
 .endm
 
 master_fault_isr_stub:
@@ -100,13 +118,6 @@ reserved_intr_stub:
 higher_irq_stub:
    GENERATE_STUB higher_irq_handler
 
-.macro DEFINE_ISR_COM_GAS num, handler
-    .globl isr_wraper_\num
-    isr_wraper_\num:
-        pushl $0
-        pushl $\num
-        jmp \handler
-.endm
 
 // The tedious work
 // TODO: Later replace those with dedicated 
@@ -180,5 +191,5 @@ isr_stub_list:
 208,209,210,211,212,213,214,215,216,217,218,219,220,221,222,223,\
 224,225,226,227,228,229,230,231,232,233,234,235,236,237,238,239,\
 240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255
-    .long isr_wraper_\n
+    .quad isr_wraper_\n
 .endr

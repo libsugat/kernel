@@ -79,11 +79,6 @@ pic_8259A_disable:
     popl %eax
     ret
 
-hang: // just incase
-    cli
-    hlt
-    jmp hang
-
 create_paging_map:
     /* --- create pml4 --- */
     movl $boot_pdpt0, %eax
@@ -161,11 +156,13 @@ enable_long_mode:
 
 .code64
 entered_long_mode:
-    movw $0x20, %ax
+    xorw %ax, %ax
     movw %ax, %ds
     movw %ax, %es
     movw %ax, %fs
     movw %ax, %gs
+
+    movw $0x20, %ax
     movw %ax, %ss
 
     // retore bootloader signature and boot_info ptr
@@ -174,7 +171,7 @@ entered_long_mode:
 
     // Jump to higher half kernel code
     movabs $higher_half_kernel_entry, %rcx
-    jmp %rcx
+    jmp *%rcx
 
 /*
 * =====================================================================
@@ -183,9 +180,49 @@ entered_long_mode:
 */
 .section .text
 higher_half_kernel_entry:
-    addl %esi, %edi
+    // load kernel stack
+    movq $kstack_top, %rsp
+
+    call setup_new_gdt
+
+    // Safe padding
+    pushq $0
+    pushq $0
+
+    pushq $hang
+    movq %rax, %rdi
+    movq %rbx, %rsi
+    jmp kernel_start 
+
+hang:
     hlt
-    jmp higher_half_kernel_entry
+    jmp hang
+
+.extern gdt_reg
+setup_new_gdt:
+    lgdt gdt_reg 
+
+    xorw %ax, %ax
+    movw %ax, %ds
+    movw %ax, %es
+    movw %ax, %fs
+    movw %ax, %gs
+
+    movw $0x10, %ax
+    movw %ax, %ss
+
+    // Far jump does not work use far return
+    pushq $0x08
+    movq $1f, %rcx
+    pushq %rcx
+    lretq
+1:
+    ret
+
+ignore_int:
+	incb 0xb8000		
+	movb $4,0xb8001
+    iretq
 
 // TODO: move this to proper file
 // void switch_to(struct task_struct *curr, struct task_struct *next);
@@ -220,17 +257,14 @@ switch_to:
 
 .section .rodata
 // IDT descriptor
-.globl idt_desc
-idt_desc:
-	.word 256*16-1		
-    .quad idt_table
+.extern idt_table // from idt.c
+.extern idt_desc
 
 .section .bss
 // IDT Table
-.globl idt_table
-.balign 8
-idt_table:
-.skip 256*8
+//.balign 8
+//idt_table:
+//.skip 256*8
 
 .section .bss.kernel_stack, "aw", @nobits
 /* Kernel Stack, 8KiB */

@@ -11,10 +11,13 @@
 
 #include <arch/apic.h>
 
-extern idt_t idt_table;      // entry.S
-extern struct idtr idt_desc; // entry.S
+idt_t idt_table;      // to entry.S
+struct idtr idt_desc = {
+    .size = sizeof(idt_t) - 1,
+    .offset = (uintptr_t)&idt_table,
+}; // to entry.S
 
-extern struct local_irqc_ops lapic_ops; // apic.c
+// extern struct local_irqc_ops lapic_ops; // apic.c
 
 // isr_stub.s
 extern void (*isr_stub_list[256])(void); // Do not touch
@@ -29,20 +32,25 @@ void initialize_interrupts(void) {
     for (; i < 256; i++) {
         set_int_gate(&idt_table, i, isr_stub_list[i]);
     }
+    // Load the idtr
+    __asm__ __volatile__("lidt %0\n"::"m"(idt_desc));
 
-    reg_t eax=0, ebx=0, ecx=0, edx = 0;
+
+    reg_t rax=0, rbx=0, rcx=0, rdx = 0;
     __asm__ __volatile__(
         "cpuid\n\t"
-        : "=a"(eax), "=b"(ebx), "=c"(ecx), "=d"(edx)
+        : "=a"(rax), "=b"(rbx), "=c"(rcx), "=d"(rdx)
         : "a"(1)
     );
-    kprintf("CPUID leaf 1: %x %x %x %x\n", eax, ebx, ecx, edx);
+    kprintf("CPUID leaf 1: %x %x %x %x\n", rax, rbx, rcx, rdx);
 
-    if (!(edx & 0x200)) {
+    if (!FIELD_GET(rdx, BIT(9))) {
         kputs("APIC NOT AVAILABLE..\n");
         arch_disable_interrupts();
         arch_wait_for_interrupt();
     }
+
+    /*
 
     if (!lapic_ops.init) {
         arch_disable_interrupts();
@@ -71,6 +79,7 @@ void initialize_interrupts(void) {
     };
     write_io_apic(&apic, 0x13, 0x00); // Destination: CPU LAPIC ID 0
     write_io_apic(&apic, 0x12, 0x21); // Vector 0x21, Unmasked, Physical, Fixed
+     */
 }
 
 
@@ -80,6 +89,7 @@ void higher_irq_handler(struct interrupt_frame * intr_frame) {
         return; // Return immediately WITHOUT sending EOI
     }
 
+    /*
     lapic_ops.eoi(intr_frame->vector_no);
     // Glue code, i dont want vga to clutter now
     // Hence do not show timer
@@ -89,13 +99,15 @@ void higher_irq_handler(struct interrupt_frame * intr_frame) {
     else {
         kprintf("hardware irq: %u\n", intr_frame->vector_no);
     }
+    */
 }
+
 
 void master_fault_handler(struct interrupt_frame * intr_frame) {
     kprintf("Interrupt: %x; Error Code: %x; Flags: %x\n", 
             intr_frame->vector_no,
             intr_frame->error_code,
-            intr_frame->eflags
+            intr_frame->rflags
            );
 
     switch (intr_frame->vector_no) {
@@ -118,22 +130,25 @@ void master_fault_handler(struct interrupt_frame * intr_frame) {
             break;
         default: ;
     };
-}
 
+}
 void reserved_intr_handler(struct interrupt_frame* intr_frame) {
     kprintf("Panic : Reserved Interrupt Occurred!..\n");
     kprintf("\n--- INTERRUPT FRAME DUMP ---\n");
 
     // Segment Registers
-    kprintf("ds:  0x%x  es: 0x%x\n", intr_frame->ds, intr_frame->es);
     kprintf("fs:  0x%x  gs: 0x%x\n", intr_frame->fs, intr_frame->gs);
     kprintf("----------------------------\n");
 
     // General Purpose Registers
-    kprintf("eax: 0x%x  ebx: 0x%x\n", intr_frame->eax, intr_frame->ebx);
-    kprintf("ecx: 0x%x  edx: 0x%x\n", intr_frame->ecx, intr_frame->edx);
-    kprintf("esi: 0x%x  edi: 0x%x\n", intr_frame->esi, intr_frame->edi);
-    kprintf("ebp: 0x%x\n", intr_frame->ebp);
+    kprintf("rax: 0x%x  rbx: 0x%x\n", intr_frame->rax, intr_frame->rbx);
+    kprintf("rcx: 0x%x  rdx: 0x%x\n", intr_frame->rcx, intr_frame->rdx);
+    kprintf("rsi: 0x%x  rdi: 0x%x\n", intr_frame->rsi, intr_frame->rdi);
+    kprintf("rbp: 0x%x  r8 : 0x%x\n", intr_frame->rbp, intr_frame->r8);
+    kprintf("r9 : 0x%x  r10: 0x%x\n", intr_frame->r9, intr_frame->r10);
+    kprintf("r11: 0x%x  r12: 0x%x\n", intr_frame->r11, intr_frame->r12);
+    kprintf("r13: 0x%x  r14: 0x%x\n", intr_frame->r13, intr_frame->r14);
+    kprintf("r15: 0x%x\n", intr_frame->r15);
     kprintf("----------------------------\n");
 
     // Interrupt Info
@@ -142,19 +157,14 @@ void reserved_intr_handler(struct interrupt_frame* intr_frame) {
     kprintf("----------------------------\n");
 
     // Hardware State
-    kprintf("eip: 0x%x\n", intr_frame->eip);
+    kprintf("rfl: 0x%x\n", intr_frame->rflags);
+    kprintf("rip: 0x%x\n", intr_frame->rip);
     kprintf("cs:  0x%x\n", intr_frame->cs);
-    kprintf("efl: 0x%x\n", intr_frame->eflags);
-
-    // Check bottom 2 bits of CS (RPL - Requested Privilege Level)
-    // If lower 2 bits equal 3, the interrupt originated from user space
-    if ((intr_frame->cs & 0x3) == 3) {
-        kprintf("----------------------------\n");
-        kprintf("usr_esp: 0x%x\n", intr_frame->esp_usr);
-        kprintf("usr_ss:  0x%x\n", intr_frame->ss_usr);
-    }
-    
+    kprintf("----------------------------\n");
+    kprintf("rsp: 0x%x\n", intr_frame->rsp);
+    kprintf("ss:  0x%x\n", intr_frame->ss);
     kprintf("----------------------------\n\n");
 
     arch_wait_for_interrupt();
 }
+

@@ -121,7 +121,7 @@ static size_t santize_e820_inplace(struct e820_entry *entries, size_t count){
 
 void arch_preprocess_memory_map(struct boot_info_struct *boot_info_ptr)
 {
-    struct e820_entry * e820t = boot_info_ptr->e820_table;
+    struct e820_entry * e820t = (struct e820_entry *)(uint64_t)boot_info_ptr->e820_table;
     size_t entries = boot_info_ptr->e820_entries;
 
     kprintf("Bootloader found has %d e820 entries\n", boot_info_ptr->e820_entries);
@@ -178,7 +178,7 @@ void arch_preprocess_memory_map(struct boot_info_struct *boot_info_ptr)
 }
 
 void arch_init_mem_map(struct boot_info_struct *boot_info_ptr, struct mem_map *mmap) {
-    struct e820_entry * e820t = boot_info_ptr->e820_table;
+    struct e820_entry * e820t = (struct e820_entry *)(uint64_t)boot_info_ptr->e820_table;
     size_t entries = boot_info_ptr->e820_entries;
 
     uint64_t kernel_start = (uintptr_t)__k_phy_start;
@@ -258,6 +258,7 @@ void arch_init_mem_map(struct boot_info_struct *boot_info_ptr, struct mem_map *m
         mmap_meta[i].next = NULL;
         mmap_meta[i].ref_cnt = 1;
     }
+    arch_wait_for_interrupt();
     for (size_t i = 0; i < entries; i++) {
         if (e820t[i].type == E820_TYPE_RAM) continue;
 

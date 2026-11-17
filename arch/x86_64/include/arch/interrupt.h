@@ -8,23 +8,23 @@
 
 struct interrupt_frame {
     // Segment register
-    uint32_t ds, es, fs, gs;
+    uint64_t fs, gs;
 
     // General purpose registers
-    reg_t eax, ebx, ecx, edx, esi, edi, ebp;
+    reg_t rax, rbx, rcx, rdx, rsi, rdi, rbp,
+        r8, r9, r10, r11, r12, r13, r14, r15;
 
     // Interrupt Info
-    uint32_t vector_no;
-    uint32_t error_code;
+    uint64_t vector_no;
+    uint64_t error_code;
 
     // Hardware State
-    uintptr_t eip;
-    uint32_t cs;
-    uint32_t eflags;
+    uintptr_t rip;
+    uint64_t cs;
+    uint64_t rflags;
 
-    // Hardware state if user_space, (should be used carefully)
-    reg_t esp_usr;
-    uint32_t ss_usr;
+    reg_t rsp;
+    uint64_t ss;
 } PACKED;
 
 static ALWAYS_INLINE void arch_enable_interrupts(void) {

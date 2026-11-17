@@ -1,5 +1,6 @@
 #include <kdef.h>
 #include <kernel/mm.h>
+#include <kernel/interrupts.h>
 
 #include <lib/kprint.h>
 

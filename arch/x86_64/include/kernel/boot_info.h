@@ -21,9 +21,9 @@ struct e820_entry {
 
 // Passed by bootloader
 struct boot_info_struct {
-    struct e820_entry * e820_table;
+    uint32_t e820_table;
     uint32_t e820_entries;
-    struct rsdp * rsdp_ptr_struct;
+    uint32_t rsdp_ptr_struct;
 } PACKED;
 
 #endif // __ASSEMBLER__
