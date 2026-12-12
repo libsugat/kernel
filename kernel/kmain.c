@@ -1,7 +1,7 @@
 #include <arch/init.h>
 
 #include <kernel/boot_info.h>
-#include <kernel/interrupts.h>
+#include <kernel/interrupt.h>
 #include <kernel/tty.h>
 #include <kernel/mm.h>
 #include <kernel/sched.h>
@@ -32,18 +32,22 @@ void kernel_start(
 
     arch_hardware_init(boot_info_ptr);
     initialize_interrupts();
-    // init_mm(boot_info_ptr); // Not ready yet
-    // init_sched();
+    init_mm(boot_info_ptr); // Not ready yet
+    init_sched();
     kputs("OS Initialization Successful...\n\n");
 
     // remove this asap
-    // struct page_meta * task_a_stack = alloc_page_frame(0);
-    // struct page_meta * task_b_stack = alloc_page_frame(0);
-    // create_new_task(&task_A, page_meta_to_start_addr(task_a_stack));
-    // create_new_task(&task_B, page_meta_to_start_addr(task_b_stack));
+    struct page_meta * task_a_stack = alloc_page_frame(0);
+    struct page_meta * task_b_stack = alloc_page_frame(0);
+    uintptr_t addr_a = (uintptr_t) page_meta_to_start_addr(task_a_stack);
+    uintptr_t addr_b = (uintptr_t) page_meta_to_start_addr(task_b_stack);
+    kprintf("addr_a: %x b: %x\n", addr_a, addr_b);
+    create_new_task(&task_A, page_meta_to_start_addr(task_a_stack));
+    create_new_task(&task_B, page_meta_to_start_addr(task_b_stack));
+
     kputs("Good Night...\n");
     arch_enable_interrupts();
-    // sched(); // Not ready yet
+    sched(); // Not ready yet
     for (;;) {
         kprintf("IDLE TASK\n");
         arch_wait_for_interrupt();

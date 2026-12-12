@@ -7,7 +7,7 @@
 #include <kernel/types.h>
 
 struct task_struct {
-    reg_t esp;
+    reg_t rsp;
     uint8_t * kstack;
 };
 

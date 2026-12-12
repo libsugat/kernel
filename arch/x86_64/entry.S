@@ -19,8 +19,6 @@ boot_pdpt_k:
     .skip 0x1000
 boot_pd:
     .skip 0x1000
-boot_pt:
-    .skip 0x1000
 
 .section .bootstrap.data, "aw"
 .balign 8
@@ -101,11 +99,18 @@ create_paging_map:
     // 2 page entries make it 4mb
     movl $0x83, %eax
     movl $boot_pd, %edi
-    movl %eax, (%edi) // first 2 MiB
 
+    movl $32, %ecx
+.build_pdpe:
+    movl %eax, (%edi) // first 2 MiB
     addl $0x200000, %eax
     addl $8, %edi
-    movl %eax, (%edi) // 2-4 MiB
+
+    loop .build_pdpe
+
+    // addl $0x200000, %eax
+    // addl $8, %edi
+    // movl %eax, (%edi) // 2-4 MiB
     ret
 
 load_temp_gdt:
@@ -229,31 +234,28 @@ ignore_int:
 .globl switch_to
 switch_to:
     /* 1. Save callee-saved registers on Task A's stack */
-    // Old switch to when kernel code was 32-bit
-    /*
-    pushfl // find a way to put this in schedule function 
+    pushfq // find a way to put this in schedule function 
     cli
-    pushl %ebp
-    pushl %ebx
-    pushl %esi
-    pushl %edi
-    */
+    pushq %rbp
+    pushq %rbx
+    pushq %r12
+    pushq %r13
+    pushq %r14
+    pushq %r15
 
-    // movl 24(%esp), %eax      /* eax = curr (pointer to task_struct) */
-    // movl 28(%esp), %edx      /* edx = next (pointer to task_struct) */
+    // rdi = current task_struct ptr
+    // rsi = next task_struct ptr
+    movq %rsp, (%rdi)        /* curr->rsp = rsp (freeze Task A) */
+    movq (%rsi), %rsp        /* rsp = next->rsp (switch to Task B) */
 
-    // movl %esp, (%eax)        /* curr->esp = esp (freeze Task A) */
-    // movl (%edx), %esp        /* esp = next->esp (switch to Task B) */
-
-    /*
-    popl %edi
-    popl %esi
-    popl %ebx
-    popl %ebp
-    popfl
-    */
+    popq %r15
+    popq %r14
+    popq %r13
+    popq %r12
+    popq %rbx
+    popq %rbp
+    popfq
     ret
-
 
 .section .rodata
 // IDT descriptor

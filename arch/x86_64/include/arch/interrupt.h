@@ -7,9 +7,6 @@
 #include <kdef.h>
 
 struct interrupt_frame {
-    // Segment register
-    uint64_t fs, gs;
-
     // General purpose registers
     reg_t rax, rbx, rcx, rdx, rsi, rdi, rbp,
         r8, r9, r10, r11, r12, r13, r14, r15;

@@ -5,7 +5,7 @@
 #include <acpi/madt.h>
 #include <acpi/fadt.h>
 
-#include <kernel/interrupts.h>
+#include <kernel/interrupt.h>
 #include <kernel/types.h>
 
 #include <lib/kprint.h>

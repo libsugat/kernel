@@ -14,7 +14,7 @@
 #define SECTION(sec)    __attribute__((section(sec)))
 
 // Critical memory access barrier
-#define BARRIER()       asm volatile("" ::: "memory")
+#define BARRIER()       __asm__ __volatile__("" ::: "memory")
 
 #define OFFSET_OF(type, member)  __builtin_offsetof(type, member)
 

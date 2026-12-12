@@ -95,17 +95,20 @@ void tty_putchar(char c) {
         case '\t':
             tty_col += 4;
             break;
+        case '\r':
+            tty_col = 0;
+            break;
         default:;
             const size_t index = tty_row * VGA_WIDTH + tty_col;
             tty_buff[index] = (struct vga_entry){c, tty_color};
 
             ++tty_col;
-            if (tty_col >= VGA_WIDTH) {
-                tty_col = 0;
-                tty_row++;
-            }
     }
 
+    if (tty_col >= VGA_WIDTH) {
+        tty_col %= VGA_WIDTH;
+        tty_row++;
+    }
     if (tty_row == VGA_HEIGHT) {
         tty_row = VGA_HEIGHT - 1;
         vga_scroll();

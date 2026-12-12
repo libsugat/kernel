@@ -1,6 +1,7 @@
 #include <kdef.h>
 
-#include <kernel/interrupts.h>
+#include <kernel/types.h>
+#include <kernel/interrupt.h>
 #include <kernel/bits.h>
 
 #include <asm/msr.h>
@@ -23,10 +24,8 @@ static void init_lapic(void) {
     u64 msr_data = rdmsr(MSR_IA32_APIC_BASE) | 0x800;
     wrmsr(0x1b, msr_data);
     
-    u32 lapic_mmio_base = (u32) msr_data;
-    lapic_mmio_base &= (~0xFFF);
     lapic_mmio_ptr = 
-            (volatile struct lapic_mmio *) lapic_mmio_base;
+            (volatile struct lapic_mmio *)(uintptr_t) FIELD_GET(msr_data, ~0xFFF);
 
     // Disable Lint0 i.e legacy iqr controllers
     // lapic_mmio_ptr->lvt_lint0.val |= BIT(16); // Mask off lint0

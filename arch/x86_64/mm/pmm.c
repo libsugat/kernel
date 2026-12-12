@@ -258,7 +258,7 @@ void arch_init_mem_map(struct boot_info_struct *boot_info_ptr, struct mem_map *m
         mmap_meta[i].next = NULL;
         mmap_meta[i].ref_cnt = 1;
     }
-    arch_wait_for_interrupt();
+    // arch_wait_for_interrupt();
     for (size_t i = 0; i < entries; i++) {
         if (e820t[i].type == E820_TYPE_RAM) continue;
 

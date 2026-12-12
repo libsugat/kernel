@@ -6,7 +6,8 @@ CC = gcc
 # CC = clang -target i686-unknown-none-elf
 LD = ld
 
-CFLAGS := -Wall -Wextra -Werror -ffreestanding -nostdlib -fno-pic -fno-pie -fno-stack-protector -Wframe-larger-than=512
+CFLAGS 	  := -Wall -Wextra -Werror -ffreestanding -nostdlib -fno-pic -fno-pie -fno-stack-protector \
+			 -Wframe-larger-than=512 -fanalyzer
 ASFLAGS   := $(CFLAGS)
 LDFLAGS   := -nostdlib -static --emit-relocs
 

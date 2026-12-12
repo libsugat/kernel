@@ -4,7 +4,7 @@
 #include <arch/idt.h>
 #include <arch/apic.h>
 
-#include <kernel/interrupts.h>
+#include <kernel/interrupt.h>
 #include <kernel/bits.h>
 #include <kernel/sched.h>
 #include <lib/kprint.h>
@@ -40,7 +40,7 @@ void initialize_interrupts(void) {
     __asm__ __volatile__(
         "cpuid\n\t"
         : "=a"(rax), "=b"(rbx), "=c"(rcx), "=d"(rdx)
-        : "a"(1)
+        : "a"(1), "c"(0)
     );
     kprintf("CPUID leaf 1: %x %x %x %x\n", rax, rbx, rcx, rdx);
 
@@ -48,6 +48,9 @@ void initialize_interrupts(void) {
         kputs("APIC NOT AVAILABLE..\n");
         arch_disable_interrupts();
         arch_wait_for_interrupt();
+    }
+    if (FIELD_GET(rcx, BIT(21))) {
+        kputs("x2APIC supported\n");
     }
 
     /*
@@ -131,14 +134,15 @@ void master_fault_handler(struct interrupt_frame * intr_frame) {
         default: ;
     };
 
+
 }
 void reserved_intr_handler(struct interrupt_frame* intr_frame) {
     kprintf("Panic : Reserved Interrupt Occurred!..\n");
     kprintf("\n--- INTERRUPT FRAME DUMP ---\n");
 
     // Segment Registers
-    kprintf("fs:  0x%x  gs: 0x%x\n", intr_frame->fs, intr_frame->gs);
-    kprintf("----------------------------\n");
+    // kprintf("fs:  0x%x  gs: 0x%x\n", intr_frame->fs, intr_frame->gs);
+    // kprintf("----------------------------\n");
 
     // General Purpose Registers
     kprintf("rax: 0x%x  rbx: 0x%x\n", intr_frame->rax, intr_frame->rbx);
