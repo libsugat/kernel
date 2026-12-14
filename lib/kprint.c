@@ -1,7 +1,8 @@
 #include <lib/kprint.h>
 #include <kernel/tty.h>
 #include <kernel/types.h>
-#include <karg.h>
+
+#include <stdarg.h>
 
 void kputc(const char c) {
     tty_putchar(c);
@@ -49,8 +50,8 @@ static void kprint_int(int32_t n) {
 
 void kprintf(const char *format, ...)
 {
-    k_va_list args;
-    k_va_start(args, format);
+    va_list args;
+    va_start(args, format);
 
     for (const char * p = format; *p != '\0';p++) {
         if (*p != '%') {
@@ -61,25 +62,25 @@ void kprintf(const char *format, ...)
         switch (*(++p)) {
             // Printing character
             case 'c':
-                kputc(k_va_arg(args, int));
+                kputc(va_arg(args, int));
                 break;
 
             // Printing String
             case 's':
-                kputs(k_va_arg(args, char*));
+                kputs(va_arg(args, char*));
                 break;
 
             // Printing hex data, with the width of cpu register
             case 'x':
-                kprint_hex(k_va_arg(args, reg_t));
+                kprint_hex(va_arg(args, reg_t));
                 break;
 
             case 'd':
-                kprint_int(k_va_arg(args, int32_t));
+                kprint_int(va_arg(args, int32_t));
                 break;
 
             case 'u':
-                kprint_uint(k_va_arg(args, uint32_t));
+                kprint_uint(va_arg(args, uint32_t));
                 break;
 
             // in case of string ending with %
@@ -94,7 +95,7 @@ void kprintf(const char *format, ...)
         };
     }
 printing_done:
-    k_va_end(args);
+    va_end(args);
 }
 // void ksnprintf(char *buf, size_t size, const char *format, ...);
 
