@@ -1,4 +1,6 @@
+#include <kernel/types.h>
 #include <kdef.h>
+#include <kernel/list.h>
 #include <kernel/mm.h>
 #include <kernel/interrupt.h>
 
@@ -10,10 +12,11 @@ static UNUSED void dump_alloc_map() {
     kprintf("====== Max order: %d \n", MAX_ORDER);
     kprintf("====== Freelist ======\n");
     for (int i = 0; i < MAX_ORDER_ALLOC; i++) {
-        struct page_meta * curr = mmap.freelist[i];
+        struct dlist_node * curr = mmap.freelist[i].node.next;
         kprintf("Order %d freelist: ", i);
-        while (curr) {
-            size_t pfn = curr - mmap.page_meta_arr;
+        while (curr != &mmap.freelist[i].node) {
+            struct page_meta * c_page = CONTAINER_OF_CONST(curr, struct page_meta, freelist_node);
+            size_t pfn = c_page - mmap.page_meta_arr;
             kprintf("%u ", pfn);
             curr = curr->next;
         }
@@ -36,48 +39,18 @@ void* page_meta_to_start_addr(const struct page_meta * page) {
 #define BUDDY_PFN(pfn, order)       (pfn) ^ ((size_t)1 << (order))
 #define BUDDY_PAIR_BASE(pfn, order) (pfn) & ~((size_t)1 << (order))
 
-// TODO:
-// - putting to freelist
-static void put_to_freelist(struct page_meta* page, uint8_t order) {
-    page->next = mmap.freelist[order];
-    page->prev = NULL; // just defensive
-    page->status = PAGE_STATUS_FREE;
-    mmap.freelist[order] = page;
-    if (page->next) {
-        page->next->prev = page;
-    }
-}
-
-static ALWAYS_INLINE void freelist_unlink(struct page_meta* page, uint8_t order) {
-    if (page->next) {
-        page->next->prev = page->prev;
-    }
-    if (page->prev) {
-        page->prev->next = page->next;
-    } else {
-        // Was the head of the list
-        mmap.freelist[order] = page->next;
-    }
-    page->next = NULL;
-    page->prev = NULL;
-}
-
-// TODO:
-// - page ptr to pfn
-
 struct page_meta* alloc_page_frame(uint8_t order) {
-
     if (order > MAX_ORDER) {
         kprintf("[alloc_page_frame] order > MAX_ORDER\n");
         return NULL;
     }
 
     uint8_t free_order = order;
-    struct page_meta * freepage = NULL;
+    struct dlist_head * freepage_head = NULL;
 
     for (;free_order <= MAX_ORDER; free_order++) {
-        freepage = mmap.freelist[free_order];
-        if (freepage) {
+        freepage_head = &mmap.freelist[free_order];
+        if (!dlist_is_empty(freepage_head)) {
             goto found_page_frame;
         }
     }
@@ -86,7 +59,9 @@ struct page_meta* alloc_page_frame(uint8_t order) {
     return NULL; // Out of memory
 
 found_page_frame:
-    freelist_unlink(freepage, free_order);
+    struct dlist_node *list_element = dlist_get(freepage_head);
+    struct page_meta * freepage = CONTAINER_OF_CONST(list_element, struct page_meta, freelist_node);
+    dlist_unlink(list_element);
 
     size_t pfn = freepage - mmap.page_meta_arr;
 
@@ -98,14 +73,13 @@ found_page_frame:
         if (buddy_pfn >= mmap.n_pages) break; // The buddy might be outside of the total available memory
         
         mmap.page_meta_arr[buddy_pfn].order = free_order;
-        put_to_freelist(&mmap.page_meta_arr[buddy_pfn], free_order);
+        mmap.page_meta_arr[buddy_pfn].status = PAGE_STATUS_FREE;
+        dlist_add(&mmap.freelist[free_order], &mmap.page_meta_arr[buddy_pfn].freelist_node);
     }
 
     // mark the final as used
     mmap.page_meta_arr[pfn].order = order;
     mmap.page_meta_arr[pfn].status = PAGE_STATUS_USED;
-    mmap.page_meta_arr[pfn].next = NULL;
-    mmap.page_meta_arr[pfn].prev = NULL;
     mmap.page_meta_arr[pfn].ref_cnt = 1;
 
     return &mmap.page_meta_arr[pfn];
@@ -141,7 +115,7 @@ void free_page_frame(struct page_meta* page) {
         }
 
         // free buddy form freelist
-        freelist_unlink(buddy, current_order);
+        dlist_unlink(&buddy->freelist_node);
         buddy->order = 0;
         buddy->status = PAGE_STATUS_TRAILING;
         curr_page->order = 0;
@@ -153,5 +127,5 @@ void free_page_frame(struct page_meta* page) {
     }
     
     // put the current page to free list
-    put_to_freelist(curr_page, current_order);
+    dlist_add(&mmap.freelist[current_order], &curr_page->freelist_node);
 }

@@ -10,11 +10,10 @@ void arch_init_sched(struct task_struct * idle) {
     idle->kstack = (uint8_t *)stack;
 }
 
-// void task_trampoline(void (*entry)(void)) {
 NORETURN void task_trampoline() {
     void (*entry)(void); 
     __asm__ __volatile__("movq %%r12, %0"
-            : "=r"(entry));
+            : "=r"(entry)); // entry = r12 
 
     arch_enable_interrupts();
 

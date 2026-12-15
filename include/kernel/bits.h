@@ -8,7 +8,7 @@
 #define BIT_TYPE(type, nr)  (((type)1) << (nr))
 
 #define GETMASK_TYPE(type, h, l) \
-    (((((type)~0ULL)) << l ) \
+    (((((type)~0ULL)) << (l) ) \
     & ((((type)~0ULL)) >> ((sizeof(type) * 8) - 1 - (h))))
 
 #define BIT(nr)  BIT_TYPE(reg_t, nr)
@@ -23,10 +23,6 @@
 #define GETMASK_U16(h, l) GETMASK_TYPE(u16, h, l)
 #define GETMASK_U32(h, l) GETMASK_TYPE(u32, h, l)
 #define GETMASK_U64(h, l) GETMASK_TYPE(u64, h, l)
-
-#ifndef typeof
-#define typeof __typeof__
-#endif
 
 /**
  * FIELD_LSB - Returns the lowest set bit index of a mask.

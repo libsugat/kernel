@@ -22,9 +22,7 @@ enum page_status {
 
 struct ALIGNED(16) page_meta {
     union {
-        struct {
-            struct page_meta *next, *prev;
-        };
+        struct dlist_node freelist_node;
         struct {
             uint16_t ref_cnt;
         };
@@ -39,7 +37,7 @@ struct ALIGNED(16) page_meta {
 struct mem_map {
     size_t n_pages;
     struct page_meta *page_meta_arr;
-    struct page_meta *freelist[MAX_ORDER_ALLOC];
+    struct dlist_head freelist[MAX_ORDER_ALLOC];
 };
 
 STATIC_ASSERT(sizeof(struct page_meta) <= 64, "struct page_meta >= 64; struct size limit crossed...");

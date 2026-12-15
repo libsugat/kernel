@@ -4,6 +4,7 @@
 #ifndef __ASSEMBLER__
 
 #include <stdint.h>
+#include <stdbool.h>
 #include <kdef.h>
 #include <arch/types.h>
 
@@ -29,6 +30,10 @@ STATIC_ASSERT(sizeof(u64) == 8, "u64 must be exactly 8 bytes!");
 
 struct dlist_node {
     struct dlist_node *prev, *next;
+};
+
+struct dlist_head {
+    struct dlist_node node;
 };
 
 #endif // __ASSEMBLER__

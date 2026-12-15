@@ -2,6 +2,8 @@
 #include <arch/mm.h>
 
 #include <kernel/bits.h>
+#include <kernel/list.h>
+
 #include <kernel/boot_info.h>
 #include <kernel/mem_symbols.h>
 #include <kernel/mm.h>
@@ -254,8 +256,6 @@ void arch_init_mem_map(struct boot_info_struct *boot_info_ptr, struct mem_map *m
     for (uint64_t i = 0; i < total_pages; i++) {
         mmap_meta[i].order = 0;
         mmap_meta[i].status = PAGE_STATUS_USED;
-        mmap_meta[i].next = NULL;
-        mmap_meta[i].next = NULL;
         mmap_meta[i].ref_cnt = 1;
     }
     // arch_wait_for_interrupt();
@@ -297,11 +297,14 @@ void arch_init_mem_map(struct boot_info_struct *boot_info_ptr, struct mem_map *m
 
     // Step 4: Free the pages backword except the non ram blocks, kernel and the meta itself
     for (int i = 0; i < MAX_ORDER_ALLOC; i++) {
-        mmap->freelist[i] = NULL;
+        dlist_init_head(&mmap->freelist[i]);
     }
     mmap_meta[0].ref_cnt++; // Keep page 0 permanently reserved (Suggested by gemini)
                             // Makes sense, NULL maps to memory address 0x00
-    for (int i = total_pages - 1; i >= 0; i--) {
+
+    // size_t is always greator equal to 0 so check the prior value to 
+    // avoid underflow
+    for (size_t i = total_pages; i-- > 0;) {
         mmap_meta[i].ref_cnt--;
         if (mmap_meta[i].ref_cnt == 0) {
             free_page_frame(&mmap_meta[i]);
